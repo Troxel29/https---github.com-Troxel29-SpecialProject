@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="theme-color" content="#171d35">
+	<title>Finance overview | DGC</title>
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+	<link rel="stylesheet" href="style.css">
+	<script src="script.js" defer></script>
+</head>
+<body>
+	<div class="app-shell">
+		<aside class="sidebar" aria-label="Main navigation">
+			<a class="brand" href="#overview" aria-label="DGC Finance home">
+				<img src="https://piams.governmentchemist.gov.jm/logo/cropped-Logo.png" alt="Department of the Government Chemist logo">
+				<span>DGC<br>FINANCE</span>
+			</a>
+
+			<div class="profile">
+				<div class="profile-avatar" aria-hidden="true">FM</div>
+				<strong>Finance Team</strong>
+				<span class="role-pill">Administrator</span>
+			</div>
+
+			<nav class="side-nav">
+				<p class="nav-label">FINANCE</p>
+				<a class="nav-link is-active" href="#overview" title="Financial overview" aria-current="page"><span class="nav-icon">⌂</span>Financial overview</a>
+				<a class="nav-link" href="#accounts" title="Account balances"><span class="nav-icon">▤</span>Account balances</a>
+				<a class="nav-link" href="#transactions" title="Recent transactions"><span class="nav-icon">⇄</span>Recent transactions</a>
+				<a class="nav-link" href="#budgets" title="Budget progress"><span class="nav-icon">▥</span>Budget progress</a>
+
+				<p class="nav-label">REPORTS</p>
+				<a class="nav-link" href="#cashflow" title="Cash flow"><span class="nav-icon">▨</span>Cash flow</a>
+			</nav>
+			<div class="sidebar-footer"><span class="status-dot"></span>Finance workspace</div>
+		</aside>
+
+		<main class="main-content">
+			<header class="topbar">
+				<div class="crumbs"><span class="home-icon">⌂</span><span class="crumb-chevron">›</span><strong>DGC Finance</strong></div>
+				<div class="topbar-actions">
+					<div class="date-chip"><span aria-hidden="true">▦</span><time id="current-date">Monday, 5 October 2026</time></div>
+					<button class="user-chip" type="button" aria-label="Finance Team profile">
+						<span class="user-avatar">F</span><span><strong>Finance Team</strong><small>Administrator</small></span>
+					</button>
+					<button class="icon-button notification-button" type="button" aria-label="Notifications, 4 unread"><span>♧</span><b>4</b></button>
+							<button class="icon-button logout-button" type="button" id="logout-button" aria-label="Log out"><span aria-hidden="true">⇥</span><span>Log out</span></button>
+				</div>
+			</header>
+
+			<div class="toolbar" aria-label="Dashboard actions">
+				<button class="action-button pdf-button" type="button" id="export-pdf"><span aria-hidden="true">▧</span>Export PDF</button>
+				<button class="action-button csv-button" type="button" id="export-csv"><span aria-hidden="true">▦</span>Export Excel</button>
+				<button class="action-button print-button" type="button" id="print-page"><span aria-hidden="true">▣</span>Print</button>
+			</div>
+
+			<div class="page-content" id="overview">
+				<section class="welcome-panel" aria-labelledby="page-title">
+					<div class="welcome-mark" aria-hidden="true">▤</div>
+					<div class="welcome-copy">
+						<h1 id="page-title">Financial Overview</h1>
+						<p>Welcome back, Finance Team <span class="separator">•</span> <span id="welcome-date">Monday, 5 October 2026</span></p>
+					</div>
+					<p class="welcome-note">A clear view of your organization’s financial health.</p>
+				</section>
+
+				<section class="metrics-grid" aria-label="Financial summary">
+					<article class="metric-card metric-blue">
+						<h2>Cash Position</h2><p class="metric-value">$184,250<span class="metric-unit">.00</span></p>
+						<p class="metric-detail"><span class="trend-up">↑ 4.8%</span> from last month</p>
+					</article>
+					<article class="metric-card metric-green">
+						<h2>Monthly Income</h2><p class="metric-value">$42,800<span class="metric-unit">.00</span></p>
+						<p class="metric-detail"><span class="trend-up">↑ 8.2%</span> from last month</p>
+					</article>
+					<article class="metric-card metric-red">
+						<h2>Monthly Expenses</h2><p class="metric-value">$26,450<span class="metric-unit">.00</span></p>
+						<p class="metric-detail"><span class="trend-down">↓ 2.1%</span> from last month</p>
+					</article>
+					<article class="metric-card metric-orange">
+						<h2>Pending Approvals</h2><p class="metric-value">08</p>
+						<p class="metric-detail">Across 3 departments</p>
+					</article>
+					<article class="metric-card metric-teal">
+						<h2>Net Cash Flow</h2><p class="metric-value">+$16,350</p>
+						<p class="metric-detail">For October to date</p>
+					</article>
+				</section>
+
+				<section class="content-grid">
+					<article class="panel cashflow-panel" id="cashflow">
+						<div class="panel-heading">
+							<div><h2>Cash flow</h2><p>Income and expenses over the last six months</p></div>
+							<label class="select-wrap"><span class="sr-only">Cash flow period</span><select aria-label="Cash flow period"><option>Last 6 months</option><option>This year</option></select></label>
+						</div>
+						<div class="chart-legend"><span><i class="legend-income"></i>Income</span><span><i class="legend-expense"></i>Expenses</span></div>
+						<div class="chart" role="img" aria-label="Bar chart comparing monthly income and expenses from May to October">
+							<div class="chart-guides"><span>$50k</span><span>$35k</span><span>$20k</span><span>$5k</span></div>
+							<div class="bar-groups">
+								<div class="bar-group"><div class="bar-pair"><i class="bar income" style="--height:55%"></i><i class="bar expense" style="--height:39%"></i></div><span>May</span></div>
+								<div class="bar-group"><div class="bar-pair"><i class="bar income" style="--height:63%"></i><i class="bar expense" style="--height:45%"></i></div><span>Jun</span></div>
+								<div class="bar-group"><div class="bar-pair"><i class="bar income" style="--height:70%"></i><i class="bar expense" style="--height:48%"></i></div><span>Jul</span></div>
+								<div class="bar-group"><div class="bar-pair"><i class="bar income" style="--height:61%"></i><i class="bar expense" style="--height:43%"></i></div><span>Aug</span></div>
+								<div class="bar-group"><div class="bar-pair"><i class="bar income" style="--height:77%"></i><i class="bar expense" style="--height:52%"></i></div><span>Sep</span></div>
+								<div class="bar-group"><div class="bar-pair"><i class="bar income" style="--height:86%"></i><i class="bar expense" style="--height:54%"></i></div><span>Oct</span></div>
+							</div>
+						</div>
+					</article>
+
+					<article class="panel account-panel" id="accounts">
+						<div class="panel-heading"><div><h2>Account balances</h2><p>Available funds by account</p></div><button class="more-button" type="button" aria-label="More account options">···</button></div>
+						<div class="account-list">
+							<div class="account-row"><span class="account-icon account-blue">B</span><span class="account-name"><strong>Operating account</strong><small>National Commercial Bank</small></span><strong class="account-amount">$126,400</strong></div>
+							<div class="account-row"><span class="account-icon account-green">R</span><span class="account-name"><strong>Reserve account</strong><small>Bank of Jamaica</small></span><strong class="account-amount">$42,850</strong></div>
+							<div class="account-row"><span class="account-icon account-orange">P</span><span class="account-name"><strong>Petty cash</strong><small>Cash on hand</small></span><strong class="account-amount">$15,000</strong></div>
+						</div>
+						<a class="text-link" href="#accounts">View all accounts <span aria-hidden="true">→</span></a>
+					</article>
+				</section>
+
+				<section class="panel transactions-panel" id="transactions">
+					<div class="panel-heading">
+						<div><h2>Recent transactions</h2><p>Latest activity across your accounts</p></div>
+						<a class="text-link" href="#transactions">View all transactions <span aria-hidden="true">→</span></a>
+					</div>
+					<div class="table-scroll">
+						<table>
+							<thead><tr><th scope="col">DESCRIPTION</th><th scope="col">CATEGORY</th><th scope="col">DATE</th><th scope="col">STATUS</th><th scope="col" class="amount-column">AMOUNT</th></tr></thead>
+							<tbody>
+								<tr><td><span class="transaction-mark income-mark">↓</span><span class="transaction-title"><strong>Laboratory services</strong><small>Invoice #INV-2026-104</small></span></td><td>Service income</td><td>Oct 04, 2026</td><td><span class="status-pill status-paid">Completed</span></td><td class="amount-column amount-positive">+$8,450.00</td></tr>
+								<tr><td><span class="transaction-mark expense-mark">↑</span><span class="transaction-title"><strong>Office supplies</strong><small>Supplier payment #PAY-087</small></span></td><td>Operations</td><td>Oct 03, 2026</td><td><span class="status-pill status-paid">Completed</span></td><td class="amount-column">−$1,285.00</td></tr>
+								<tr><td><span class="transaction-mark expense-mark">↑</span><span class="transaction-title"><strong>Utilities - September</strong><small>Monthly recurring bill</small></span></td><td>Utilities</td><td>Oct 02, 2026</td><td><span class="status-pill status-pending">Pending</span></td><td class="amount-column">−$3,640.00</td></tr>
+							</tbody>
+						</table>
+					</div>
+				</section>
+
+				<section class="bottom-grid">
+					<article class="panel budget-panel" id="budgets">
+						<div class="panel-heading"><div><h2>Budget progress</h2><p>Spend against monthly allocation</p></div><a class="text-link" href="#budgets">View budgets <span aria-hidden="true">→</span></a></div>
+						<div class="budget-item"><div class="budget-label"><strong>Operations</strong><span>$12,400 <small>of $18,000</small></span></div><div class="progress-track"><i class="progress-blue" style="--progress:69%"></i></div></div>
+						<div class="budget-item"><div class="budget-label"><strong>Personnel</strong><span>$8,600 <small>of $15,000</small></span></div><div class="progress-track"><i class="progress-green" style="--progress:57%"></i></div></div>
+						<div class="budget-item"><div class="budget-label"><strong>Equipment</strong><span>$5,450 <small>of $8,000</small></span></div><div class="progress-track"><i class="progress-orange" style="--progress:68%"></i></div></div>
+					</article>
+					<article class="panel approvals-panel">
+						<div class="panel-heading"><div><h2>Needs attention</h2><p>Items waiting for your review</p></div><span class="attention-count">3</span></div>
+						<a class="approval-row" href="#transactions"><span class="approval-icon">↗</span><span><strong>Payment approvals</strong><small>3 payments are waiting</small></span><span class="row-arrow">→</span></a>
+						<a class="approval-row" href="#transactions"><span class="approval-icon invoice-icon">▤</span><span><strong>Overdue invoices</strong><small>2 invoices need follow-up</small></span><span class="row-arrow">→</span></a>
+					</article>
+				</section>
+				<footer class="page-footer">DGC Finance <span>•</span> Sample dashboard data</footer>
+			</div>
+		</main>
+	</div>
+</body>
+</html>
