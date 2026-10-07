@@ -1,6 +1,6 @@
 # Supabase setup
 
-This project currently shows sample dashboard data. The SQL file creates the database structure and access rules; it does not connect the dashboard to Supabase yet.
+The dashboard uses Supabase Auth and the finance tables created by `database.sql`. New workspaces show empty values until accounts, transactions, and budgets are entered.
 
 ## Create the database
 
@@ -28,6 +28,12 @@ values ('PASTE-ORGANIZATION-UUID-HERE', 'PASTE-USER-UUID-HERE', 'member');
 
 Team members can access records for their organization. Row-level security in `database.sql` blocks anonymous visitors and users who are not members.
 
-## Important next step
+## Sign-in and access
 
-The dashboard is not connected to these tables yet, and its displayed amounts are still examples. A later step is adding Supabase sign-in, password reset, and loading/saving data from the dashboard. Never put a Supabase service-role key or a real database password in browser JavaScript or commit them to GitHub. Use HTTPS when the project is hosted publicly; HTTPS protects data in transit, while authentication and database access rules control who can see or change it.
+Supabase does not show existing passwords. Use **Forgot password?** on the sign-in page to set a new one if needed. Do not create a second account if the person already appears under **Authentication > Users**.
+
+For recovery emails to return to the app, configure **Authentication > URL Configuration** with the app's HTTP/HTTPS site URL and add that address to the allowed redirect URLs. A `file://` page cannot receive the recovery callback; use the configured site URL or serve the app locally over HTTP for testing.
+
+Signing in authenticates a user; membership in `organization_members` grants access to an organization's records. Create the DGC Finance organization using the first user's ID as shown above, and add each additional user's ID to that organization. The dashboard reads and writes accounts, transactions, and budgets for the signed-in user's organization.
+
+Never put a Supabase service-role key or a real database password in browser JavaScript or commit them to GitHub. The publishable key in the browser is intended for client-side use; row-level security protects the records. Use HTTPS when the project is hosted publicly.
