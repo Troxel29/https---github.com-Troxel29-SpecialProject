@@ -1,175 +1,113 @@
--- Supabase starter schema for a small, shared finance workspace.
--- PostgreSQL/Supabase only; this cannot be run in MySQL or phpMyAdmin.
--- Run this once in Supabase Dashboard > SQL Editor for a new project.
+-- MySQL 8.0.16+ schema for a small, shared finance workspace.
+-- Select your database in phpMyAdmin, then run this script once.
+-- This creates tables only; the application still uses Supabase and is not
+-- connected to this MySQL database.
 
-create table public.organizations (
-    id uuid primary key default gen_random_uuid(),
-    name text not null,
-    created_by uuid not null references auth.users(id) on delete restrict default auth.uid(),
-    created_at timestamptz not null default now()
-);
+create table app_users (
+    id char(36) character set ascii collate ascii_bin not null,
+    email varchar(320) not null,
+    created_at timestamp not null default current_timestamp,
+    primary key (id),
+    unique key uq_app_users_email (email)
+) engine = InnoDB;
 
-create table public.organization_members (
-    organization_id uuid not null references public.organizations(id) on delete cascade,
-    user_id uuid not null references auth.users(id) on delete cascade,
-    role text not null default 'member' check (role in ('admin', 'member')),
-    created_at timestamptz not null default now(),
-    primary key (organization_id, user_id)
-);
+create table organizations (
+    id char(36) character set ascii collate ascii_bin not null,
+    name varchar(255) not null,
+    created_by char(36) character set ascii collate ascii_bin not null,
+    created_at timestamp not null default current_timestamp,
+    primary key (id),
+    constraint fk_organizations_created_by
+        foreign key (created_by) references app_users(id) on delete restrict
+) engine = InnoDB;
 
-create table public.financial_accounts (
-    id uuid primary key default gen_random_uuid(),
-    organization_id uuid not null references public.organizations(id) on delete cascade,
-    name text not null,
-    institution text,
-    account_type text not null default 'other'
+create table organization_members (
+    organization_id char(36) character set ascii collate ascii_bin not null,
+    user_id char(36) character set ascii collate ascii_bin not null,
+    role varchar(16) not null default 'member',
+    created_at timestamp not null default current_timestamp,
+    primary key (organization_id, user_id),
+    constraint chk_organization_members_role
+        check (role in ('admin', 'member')),
+    constraint fk_organization_members_organization
+        foreign key (organization_id) references organizations(id) on delete cascade,
+    constraint fk_organization_members_user
+        foreign key (user_id) references app_users(id) on delete cascade
+) engine = InnoDB;
+
+create table financial_accounts (
+    id char(36) character set ascii collate ascii_bin not null,
+    organization_id char(36) character set ascii collate ascii_bin not null,
+    name varchar(255) not null,
+    institution varchar(255),
+    account_type varchar(16) not null default 'other',
+    currency char(3) character set ascii not null default 'JMD',
+    opening_balance decimal(14, 2) not null default 0,
+    created_by char(36) character set ascii collate ascii_bin not null,
+    created_at timestamp not null default current_timestamp,
+    primary key (id),
+    unique key uq_financial_accounts_id_organization (id, organization_id),
+    constraint chk_financial_accounts_type
         check (account_type in ('checking', 'savings', 'cash', 'other')),
-    currency char(3) not null default 'JMD',
-    opening_balance numeric(14, 2) not null default 0 check (opening_balance >= 0),
-    created_by uuid not null references auth.users(id) default auth.uid(),
-    created_at timestamptz not null default now(),
-    unique (id, organization_id)
-);
+    constraint chk_financial_accounts_opening_balance
+        check (opening_balance >= 0),
+    constraint fk_financial_accounts_organization
+        foreign key (organization_id) references organizations(id) on delete cascade,
+    constraint fk_financial_accounts_created_by
+        foreign key (created_by) references app_users(id) on delete restrict
+) engine = InnoDB;
 
-create table public.transactions (
-    id uuid primary key default gen_random_uuid(),
-    organization_id uuid not null references public.organizations(id) on delete cascade,
-    account_id uuid not null,
-    entry_type text not null check (entry_type in ('income', 'expense')),
-    description text not null,
-    category text not null,
-    amount numeric(14, 2) not null check (amount > 0),
-    transaction_date date not null default current_date,
-    status text not null default 'completed' check (status in ('pending', 'completed')),
-    created_by uuid not null references auth.users(id) default auth.uid(),
-    created_at timestamptz not null default now(),
-    foreign key (account_id, organization_id)
-        references public.financial_accounts(id, organization_id) on delete cascade
-);
+create table transactions (
+    id char(36) character set ascii collate ascii_bin not null,
+    organization_id char(36) character set ascii collate ascii_bin not null,
+    account_id char(36) character set ascii collate ascii_bin not null,
+    entry_type varchar(16) not null,
+    description varchar(500) not null,
+    category varchar(255) not null,
+    amount decimal(14, 2) not null,
+    transaction_date date not null default (current_date),
+    status varchar(16) not null default 'completed',
+    created_by char(36) character set ascii collate ascii_bin not null,
+    created_at timestamp not null default current_timestamp,
+    primary key (id),
+    key idx_transactions_organization_date (organization_id, transaction_date),
+    constraint chk_transactions_entry_type
+        check (entry_type in ('income', 'expense')),
+    constraint chk_transactions_amount
+        check (amount > 0),
+    constraint chk_transactions_status
+        check (status in ('pending', 'completed')),
+    constraint fk_transactions_account_organization
+        foreign key (account_id, organization_id)
+        references financial_accounts(id, organization_id) on delete cascade,
+    constraint fk_transactions_created_by
+        foreign key (created_by) references app_users(id) on delete restrict
+) engine = InnoDB;
 
-create table public.budgets (
-    id uuid primary key default gen_random_uuid(),
-    organization_id uuid not null references public.organizations(id) on delete cascade,
-    category text not null,
+create table budgets (
+    id char(36) character set ascii collate ascii_bin not null,
+    organization_id char(36) character set ascii collate ascii_bin not null,
+    category varchar(255) not null,
     period_start date not null,
     period_end date not null,
-    allocated_amount numeric(14, 2) not null check (allocated_amount >= 0),
-    created_by uuid not null references auth.users(id) default auth.uid(),
-    created_at timestamptz not null default now(),
-    check (period_end >= period_start),
-    unique (organization_id, category, period_start, period_end)
-);
+    allocated_amount decimal(14, 2) not null,
+    created_by char(36) character set ascii collate ascii_bin not null,
+    created_at timestamp not null default current_timestamp,
+    primary key (id),
+    unique key uq_budgets_period (organization_id, category, period_start, period_end),
+    constraint chk_budgets_amount
+        check (allocated_amount >= 0),
+    constraint chk_budgets_period
+        check (period_end >= period_start),
+    constraint fk_budgets_organization
+        foreign key (organization_id) references organizations(id) on delete cascade,
+    constraint fk_budgets_created_by
+        foreign key (created_by) references app_users(id) on delete restrict
+) engine = InnoDB;
 
--- These helper functions let row-level security check team membership
--- without exposing the membership table to unauthenticated visitors.
-create or replace function public.is_finance_member(target_organization_id uuid)
-returns boolean
-language sql
-stable
-security definer
-set search_path = public
-as $$
-    select exists (
-        select 1
-        from public.organization_members
-        where organization_id = target_organization_id
-          and user_id = (select auth.uid())
-    );
-$$;
-
-create or replace function public.is_finance_admin(target_organization_id uuid)
-returns boolean
-language sql
-stable
-security definer
-set search_path = public
-as $$
-    select exists (
-        select 1
-        from public.organization_members
-        where organization_id = target_organization_id
-          and user_id = (select auth.uid())
-          and role = 'admin'
-    );
-$$;
-
--- The person who creates an organization automatically becomes its admin.
-create or replace function public.add_organization_creator()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-begin
-    insert into public.organization_members (organization_id, user_id, role)
-    values (new.id, new.created_by, 'admin');
-    return new;
-end;
-$$;
-
+-- A new organization's creator is automatically added as its admin.
 create trigger add_organization_creator_after_insert
-after insert on public.organizations
-for each row execute function public.add_organization_creator();
-
-revoke all on function public.is_finance_member(uuid) from public, anon;
-revoke all on function public.is_finance_admin(uuid) from public, anon;
-grant execute on function public.is_finance_member(uuid) to authenticated;
-grant execute on function public.is_finance_admin(uuid) to authenticated;
-revoke all on function public.add_organization_creator() from public, anon, authenticated;
-
-alter table public.organizations enable row level security;
-alter table public.organization_members enable row level security;
-alter table public.financial_accounts enable row level security;
-alter table public.transactions enable row level security;
-alter table public.budgets enable row level security;
-
-create policy "Members can view their organization"
-on public.organizations for select to authenticated
-using (public.is_finance_member(id));
-
-create policy "Signed-in users can create an organization for themselves"
-on public.organizations for insert to authenticated
-with check (created_by = (select auth.uid()));
-
-create policy "Admins can update their organization"
-on public.organizations for update to authenticated
-using (public.is_finance_admin(id))
-with check (public.is_finance_admin(id));
-
-create policy "Members can view the team list"
-on public.organization_members for select to authenticated
-using (public.is_finance_member(organization_id));
-
-create policy "Admins can add team members"
-on public.organization_members for insert to authenticated
-with check (public.is_finance_admin(organization_id));
-
-create policy "Admins can change team membership"
-on public.organization_members for update to authenticated
-using (public.is_finance_admin(organization_id))
-with check (public.is_finance_admin(organization_id));
-
-create policy "Admins can remove team members"
-on public.organization_members for delete to authenticated
-using (public.is_finance_admin(organization_id));
-
-create policy "Team members can manage financial accounts"
-on public.financial_accounts for all to authenticated
-using (public.is_finance_member(organization_id))
-with check (public.is_finance_member(organization_id));
-
-create policy "Team members can manage transactions"
-on public.transactions for all to authenticated
-using (public.is_finance_member(organization_id))
-with check (public.is_finance_member(organization_id));
-
-create policy "Team members can manage budgets"
-on public.budgets for all to authenticated
-using (public.is_finance_member(organization_id))
-with check (public.is_finance_member(organization_id));
-
-grant select, insert, update, delete on public.organizations to authenticated;
-grant select, insert, update, delete on public.organization_members to authenticated;
-grant select, insert, update, delete on public.financial_accounts to authenticated;
-grant select, insert, update, delete on public.transactions to authenticated;
-grant select, insert, update, delete on public.budgets to authenticated;
+after insert on organizations
+for each row
+insert into organization_members (organization_id, user_id, role)
+values (new.id, new.created_by, 'admin');
