@@ -1,30 +1,35 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-
-const supabase = createClient(
-	"https://gejnlhbluxaciewynhfo.supabase.co",
-	"sb_publishable_4iC8h0AQ9_0-Fg1-Qkaktw_VIsFUBlL"
-);
-
 const authScreen = document.querySelector("#auth-screen");
 const appShell = document.querySelector(".app-shell");
 const authForm = document.querySelector("#auth-form");
-const passwordRecoveryForm = document.querySelector("#password-recovery-form");
 const authMessage = document.querySelector("#auth-message");
 const authPassword = document.querySelector("#auth-password");
 const authSubmit = document.querySelector("#auth-submit");
 const authReset = document.querySelector("#auth-reset");
-const recoverySubmit = document.querySelector("#password-recovery-submit");
-const cancelRecovery = document.querySelector("#cancel-password-recovery");
 const workspaceAlert = document.querySelector("#workspace-alert");
 const entryDialog = document.querySelector("#entry-dialog");
 const dialogMessage = document.querySelector("#dialog-message");
 let authMode = "signin";
-let passwordRecoveryMode = false;
+let csrfToken = "";
 let activeOrganizationId = null;
 let financeData = { accounts: [], transactions: [], budgets: [] };
 
-function showSession(session) {
-	const isSignedIn = Boolean(session?.user) && !passwordRecoveryMode;
+async function apiRequest(action, { method = "GET", body } = {}) {
+	const headers = { Accept: "application/json" };
+	if (body !== undefined) headers["Content-Type"] = "application/json";
+	if (method !== "GET" && csrfToken) headers["X-CSRF-Token"] = csrfToken;
+	const response = await fetch(`api.php?action=${encodeURIComponent(action)}`, {
+		method,
+		headers,
+		credentials: "same-origin",
+		body: body === undefined ? undefined : JSON.stringify(body)
+	});
+	const result = await response.json();
+	if (!response.ok) throw new Error(result.error || "The server could not complete the request.");
+	return result;
+}
+
+function showSession(user) {
+	const isSignedIn = Boolean(user);
 	authScreen.hidden = isSignedIn;
 	appShell.hidden = !isSignedIn;
 }
@@ -32,43 +37,6 @@ function showSession(session) {
 function setAuthMessage(message, isError = false) {
 	authMessage.textContent = message;
 	authMessage.classList.toggle("is-error", isError);
-}
-
-function getAuthRedirectUrl() {
-	if (window.location.protocol !== "http:" && window.location.protocol !== "https:") return undefined;
-	return `${window.location.origin}${window.location.pathname}`;
-}
-
-function showPasswordRecovery() {
-	passwordRecoveryMode = true;
-	document.querySelector(".auth-modes").hidden = true;
-	authForm.hidden = true;
-	authReset.hidden = true;
-	passwordRecoveryForm.hidden = false;
-	cancelRecovery.hidden = false;
-	document.querySelector("#auth-title").textContent = "Set a new password";
-	document.querySelector("#auth-description").textContent = "Choose a new password for your account.";
-	setAuthMessage("");
-	showSession(null);
-}
-
-function restoreSignInForm() {
-	passwordRecoveryMode = false;
-	authMode = "signin";
-	document.querySelector(".auth-modes").hidden = false;
-	document.querySelectorAll(".auth-mode").forEach((button) => {
-		const isActive = button.dataset.mode === "signin";
-		button.classList.toggle("is-active", isActive);
-		button.setAttribute("aria-pressed", String(isActive));
-	});
-	authForm.hidden = false;
-	authReset.hidden = false;
-	passwordRecoveryForm.hidden = true;
-	cancelRecovery.hidden = true;
-	document.querySelector("#auth-title").textContent = "Sign in to your account";
-	document.querySelector("#auth-description").textContent = "Use your finance workspace account to continue.";
-	authPassword.autocomplete = "current-password";
-	showSession(null);
 }
 
 document.querySelectorAll(".auth-mode").forEach((button) => {
@@ -83,6 +51,7 @@ document.querySelectorAll(".auth-mode").forEach((button) => {
 		document.querySelector("#auth-title").textContent = isSignUp ? "Create your account" : "Sign in to your account";
 		authSubmit.textContent = "Continue";
 		authPassword.autocomplete = isSignUp ? "new-password" : "current-password";
+		authPassword.minLength = isSignUp ? 8 : 1;
 		authReset.hidden = isSignUp;
 		setAuthMessage("");
 	});
@@ -90,6 +59,10 @@ document.querySelectorAll(".auth-mode").forEach((button) => {
 
 authForm.addEventListener("submit", async (event) => {
 	event.preventDefault();
+	if (!csrfToken) {
+		setAuthMessage("The server session is not ready. Reload the page and try again.", true);
+		return;
+	}
 	const formData = new FormData(authForm);
 	const email = formData.get("email").trim();
 	const password = formData.get("password");
@@ -97,19 +70,14 @@ authForm.addEventListener("submit", async (event) => {
 	setAuthMessage(authMode === "signup" ? "Creating your account..." : "Signing in...");
 
 	try {
-		const redirectUrl = getAuthRedirectUrl();
-		const result = authMode === "signup"
-			? await supabase.auth.signUp({ email, password, options: redirectUrl ? { emailRedirectTo: redirectUrl } : undefined })
-			: await supabase.auth.signInWithPassword({ email, password });
-
-		if (result.error) {
-			setAuthMessage(result.error.message, true);
-		} else if (authMode === "signup" && !result.data.session) {
-			setAuthMessage("Check your email to confirm your account, then sign in.");
-		} else {
-			setAuthMessage("");
-			await loadWorkspace(result.data.session);
-		}
+		const result = await apiRequest(authMode === "signup" ? "signup" : "signin", {
+			method: "POST",
+			body: { email, password }
+		});
+		csrfToken = result.csrf_token;
+		setAuthMessage("");
+		showSession(result.user);
+		await loadWorkspace(result.user);
 	} catch (error) {
 		setAuthMessage(error.message || "Could not connect. Check your connection and try again.", true);
 	} finally {
@@ -117,73 +85,24 @@ authForm.addEventListener("submit", async (event) => {
 	}
 });
 
-authReset.addEventListener("click", async () => {
-	const email = document.querySelector("#auth-email").value.trim();
-	if (!email) {
-		setAuthMessage("Enter your email address first.", true);
-		return;
-	}
-	try {
-		const redirectUrl = getAuthRedirectUrl();
-		const { error } = await supabase.auth.resetPasswordForEmail(email, redirectUrl ? { redirectTo: redirectUrl } : undefined);
-		setAuthMessage(error ? error.message : "If that account exists, a password reset email is on its way.", Boolean(error));
-	} catch (error) {
-		setAuthMessage(error.message || "Could not send the reset email. Try again.", true);
-	}
+authReset.addEventListener("click", () => {
+	setAuthMessage("Password reset email is not configured. Contact your finance system administrator.");
 });
 
-passwordRecoveryForm.addEventListener("submit", async (event) => {
-	event.preventDefault();
-	const newPassword = document.querySelector("#new-password").value;
-	const confirmPassword = document.querySelector("#confirm-password").value;
-	if (newPassword !== confirmPassword) {
-		setAuthMessage("The passwords do not match.", true);
-		return;
-	}
-	recoverySubmit.disabled = true;
-	setAuthMessage("Updating your password...");
-	try {
-		const { error } = await supabase.auth.updateUser({ password: newPassword });
-		if (error) throw error;
-		await supabase.auth.signOut();
-		restoreSignInForm();
-		passwordRecoveryForm.reset();
-		setAuthMessage("Password updated. Sign in with your new password.");
-	} catch (error) {
-		setAuthMessage(error.message || "Could not update the password. Request a new recovery email and try again.", true);
-	} finally {
-		recoverySubmit.disabled = false;
-	}
-});
-
-cancelRecovery.addEventListener("click", async () => {
-	try {
-		await supabase.auth.signOut();
-	} finally {
-		restoreSignInForm();
-		setAuthMessage("");
-	}
-});
-
-supabase.auth.onAuthStateChange((event, session) => {
-	if (event === "PASSWORD_RECOVERY") {
-		showPasswordRecovery();
-		return;
-	}
-	showSession(session);
-	if (!session) {
+apiRequest("session").then(async (session) => {
+	if (!session.csrf_token) throw new Error("The server did not start a secure session. Reload the page and try again.");
+	csrfToken = session.csrf_token;
+	showSession(session.user);
+	if (session.user) {
+		await loadWorkspace(session.user);
+	} else {
 		activeOrganizationId = null;
 		financeData = { accounts: [], transactions: [], budgets: [] };
 		renderDashboard();
 	}
-});
-supabase.auth.getSession().then(({ data, error }) => {
-	if (error) {
-		setAuthMessage(error.message, true);
-		return;
-	}
-	showSession(data.session);
-	if (data.session) loadWorkspace(data.session);
+}).catch((error) => {
+	showSession(null);
+	setAuthMessage(error.message || "Could not connect to the server.", true);
 });
 
 const today = new Date();
@@ -224,31 +143,27 @@ function renderEmptyState(container, message) {
 	addTextElement(container, "p", "empty-state", message);
 }
 
-async function loadWorkspace(session) {
-	if (!session?.user) return;
+async function loadWorkspace(user) {
+	if (!user) return;
 	setWorkspaceMessage("Loading your finance workspace...");
-	const { data: memberships, error: membershipError } = await supabase
-		.from("organization_members")
-		.select("organization_id, role")
-		.eq("user_id", session.user.id)
-		.limit(1);
-
-	if (membershipError) {
-		setWorkspaceMessage(`Could not load workspace access: ${membershipError.message}`, true);
+	let workspace;
+	try {
+		workspace = await apiRequest("workspace");
+	} catch (error) {
+		setWorkspaceMessage(`Could not load workspace access: ${error.message}`, true);
 		return;
 	}
-
-	const membership = memberships?.[0];
+	const membership = workspace.membership;
 	if (!membership) {
 		activeOrganizationId = null;
 		financeData = { accounts: [], transactions: [], budgets: [] };
 		renderDashboard();
-		setWorkspaceMessage("Your sign-in worked, but this account is not assigned to a finance organization yet. An admin must add it in Supabase under organization_members.", true);
+		setWorkspaceMessage("This account is not assigned to a finance organization yet. Ask an administrator to add it to the organization.", true);
 		return;
 	}
 
 	activeOrganizationId = membership.organization_id;
-	const userLabel = session.user.user_metadata?.full_name || session.user.email || "Finance user";
+	const userLabel = user.display_name || user.email || "Finance user";
 	document.querySelector("#user-name").textContent = userLabel;
 	document.querySelector("#welcome-name").textContent = userLabel;
 	document.querySelector("#user-role").textContent = membership.role === "admin" ? "Administrator" : "Finance member";
@@ -267,17 +182,11 @@ async function loadWorkspace(session) {
 
 async function refreshWorkspaceData() {
 	if (!activeOrganizationId) return;
-	const [accountsResult, transactionsResult, budgetsResult] = await Promise.all([
-		supabase.from("financial_accounts").select("*").eq("organization_id", activeOrganizationId).order("created_at", { ascending: false }),
-		supabase.from("transactions").select("*").eq("organization_id", activeOrganizationId).order("transaction_date", { ascending: false }),
-		supabase.from("budgets").select("*").eq("organization_id", activeOrganizationId).order("period_start", { ascending: false })
-	]);
-	const resultError = accountsResult.error || transactionsResult.error || budgetsResult.error;
-	if (resultError) throw resultError;
+	const workspace = await apiRequest("workspace");
 	financeData = {
-		accounts: accountsResult.data || [],
-		transactions: transactionsResult.data || [],
-		budgets: budgetsResult.data || []
+		accounts: workspace.accounts,
+		transactions: workspace.transactions,
+		budgets: workspace.budgets
 	};
 	renderDashboard();
 }
@@ -542,20 +451,16 @@ document.querySelectorAll(".record-form").forEach((form) => {
 			return;
 		}
 		const type = form.dataset.recordType;
-		const tableByType = { account: "financial_accounts", transaction: "transactions", budget: "budgets" };
-		const payload = Object.fromEntries(new FormData(form));
-		payload.organization_id = activeOrganizationId;
+		const record = Object.fromEntries(new FormData(form));
 		["opening_balance", "amount", "allocated_amount"].forEach((key) => {
-			if (payload[key] !== undefined) payload[key] = Number(payload[key]);
+			if (record[key] !== undefined) record[key] = Number(record[key]);
 		});
-		if (type === "account" && !payload.institution) payload.institution = null;
 		const submitButton = form.querySelector("[type='submit']");
 		submitButton.disabled = true;
 		dialogMessage.textContent = "Saving...";
 		dialogMessage.classList.remove("is-error");
 		try {
-			const { error } = await supabase.from(tableByType[type]).insert(payload);
-			if (error) throw error;
+			await apiRequest("records", { method: "POST", body: { type, record } });
 			form.reset();
 			await refreshWorkspaceData();
 			entryDialog.close();
@@ -598,6 +503,14 @@ document.querySelector("#export-csv").addEventListener("click", exportTransactio
 document.querySelector("#export-pdf").addEventListener("click", () => window.print());
 document.querySelector("#print-page").addEventListener("click", () => window.print());
 document.querySelector("#logout-button").addEventListener("click", async () => {
-	const { error } = await supabase.auth.signOut();
-	if (error) setAuthMessage(error.message, true);
+	try {
+		await apiRequest("signout", { method: "POST" });
+		csrfToken = "";
+		activeOrganizationId = null;
+		financeData = { accounts: [], transactions: [], budgets: [] };
+		renderDashboard();
+		showSession(null);
+	} catch (error) {
+		setAuthMessage(error.message || "Could not sign out.", true);
+	}
 });

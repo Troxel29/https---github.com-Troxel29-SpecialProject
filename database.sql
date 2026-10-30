@@ -1,15 +1,17 @@
 -- MySQL 8.0.16+ schema for a small, shared finance workspace.
 -- Select your database in phpMyAdmin, then run this script once.
--- This creates tables only; the application still uses Supabase and is not
--- connected to this MySQL database.
+-- The dashboard connects through api.php; do not connect browser code directly
+-- to MySQL.
 
 create table app_users (
     id char(36) character set ascii collate ascii_bin not null,
     email varchar(320) not null,
+    display_name varchar(120) not null,
+    password_hash varchar(255) not null,
     created_at timestamp not null default current_timestamp,
     primary key (id),
     unique key uq_app_users_email (email)
-) engine = InnoDB;
+) engine = InnoDB default character set utf8mb4 collate utf8mb4_unicode_ci;
 
 create table organizations (
     id char(36) character set ascii collate ascii_bin not null,
@@ -19,7 +21,7 @@ create table organizations (
     primary key (id),
     constraint fk_organizations_created_by
         foreign key (created_by) references app_users(id) on delete restrict
-) engine = InnoDB;
+) engine = InnoDB default character set utf8mb4 collate utf8mb4_unicode_ci;
 
 create table organization_members (
     organization_id char(36) character set ascii collate ascii_bin not null,
@@ -33,7 +35,7 @@ create table organization_members (
         foreign key (organization_id) references organizations(id) on delete cascade,
     constraint fk_organization_members_user
         foreign key (user_id) references app_users(id) on delete cascade
-) engine = InnoDB;
+) engine = InnoDB default character set utf8mb4 collate utf8mb4_unicode_ci;
 
 create table financial_accounts (
     id char(36) character set ascii collate ascii_bin not null,
@@ -55,7 +57,7 @@ create table financial_accounts (
         foreign key (organization_id) references organizations(id) on delete cascade,
     constraint fk_financial_accounts_created_by
         foreign key (created_by) references app_users(id) on delete restrict
-) engine = InnoDB;
+) engine = InnoDB default character set utf8mb4 collate utf8mb4_unicode_ci;
 
 create table transactions (
     id char(36) character set ascii collate ascii_bin not null,
@@ -65,7 +67,7 @@ create table transactions (
     description varchar(500) not null,
     category varchar(255) not null,
     amount decimal(14, 2) not null,
-    transaction_date date not null default (current_date),
+    transaction_date date not null,
     status varchar(16) not null default 'completed',
     created_by char(36) character set ascii collate ascii_bin not null,
     created_at timestamp not null default current_timestamp,
@@ -82,7 +84,7 @@ create table transactions (
         references financial_accounts(id, organization_id) on delete cascade,
     constraint fk_transactions_created_by
         foreign key (created_by) references app_users(id) on delete restrict
-) engine = InnoDB;
+) engine = InnoDB default character set utf8mb4 collate utf8mb4_unicode_ci;
 
 create table budgets (
     id char(36) character set ascii collate ascii_bin not null,

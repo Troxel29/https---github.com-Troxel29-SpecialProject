@@ -28,18 +28,10 @@
 				<label for="auth-email">Email</label>
 				<input id="auth-email" name="email" type="email" autocomplete="email" required>
 				<label for="auth-password">Password</label>
-				<input id="auth-password" name="password" type="password" autocomplete="current-password" minlength="6" required>
+				<input id="auth-password" name="password" type="password" autocomplete="current-password" minlength="8" required>
 				<button class="auth-submit" id="auth-submit" type="submit">Continue</button>
 			</form>
-			<button class="auth-reset" id="auth-reset" type="button">Forgot password?</button>
-			<form id="password-recovery-form" hidden>
-				<label for="new-password">New password</label>
-				<input id="new-password" name="new-password" type="password" autocomplete="new-password" minlength="8" required>
-				<label for="confirm-password">Confirm new password</label>
-				<input id="confirm-password" name="confirm-password" type="password" autocomplete="new-password" minlength="8" required>
-				<button class="auth-submit" id="password-recovery-submit" type="submit">Update password</button>
-			</form>
-			<button class="auth-reset" id="cancel-password-recovery" type="button" hidden>Back to sign in</button>
+			<button class="auth-reset" id="auth-reset" type="button">Forgot password? Contact your administrator.</button>
 			<p class="auth-message" id="auth-message" role="status" aria-live="polite"></p>
 		</section>
 	</main>
