@@ -5,8 +5,8 @@ The dashboard uses Supabase Auth and the finance tables created by `database.sql
 ## Create the database
 
 1. Create a Supabase account and a new project. Keep the database password private.
-2. Open the project's **SQL Editor**.
-3. Open `database.sql` in this project, copy its contents into a new SQL query, and run it once.
+2. Open the project's **SQL Editor**. `database.sql` is PostgreSQL for Supabase; do not run it in phpMyAdmin or a MySQL database.
+3. Open `database.sql` in this project, copy its contents into a new query in the Supabase SQL Editor, and run it once.
 4. In **Authentication**, create or sign up your first user. Supabase manages that user's email and password.
 5. In the SQL Editor, create the shared finance organization using that user's ID:
 

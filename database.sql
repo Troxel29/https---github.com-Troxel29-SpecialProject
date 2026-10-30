@@ -1,4 +1,5 @@
 -- Supabase starter schema for a small, shared finance workspace.
+-- PostgreSQL/Supabase only; this cannot be run in MySQL or phpMyAdmin.
 -- Run this once in Supabase Dashboard > SQL Editor for a new project.
 
 create table public.organizations (
