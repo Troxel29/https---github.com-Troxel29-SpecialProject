@@ -1,3 +1,5 @@
+import { coaAccounts, coaCategories, coaPossibleMatches, coaSource } from "./chart-of-accounts-data.js?v=20261116-2-coa-2018-provisions";
+
 const authScreen = document.querySelector("#auth-screen");
 const appShell = document.querySelector(".app-shell");
 const authForm = document.querySelector("#auth-form");
@@ -387,16 +389,238 @@ function populateAccountOptions(accounts) {
 	});
 }
 
-document.querySelectorAll(".nav-link").forEach((link) => {
-	link.addEventListener("click", () => {
-		document.querySelectorAll(".nav-link").forEach((item) => {
-			item.classList.remove("is-active");
-			item.removeAttribute("aria-current");
+function updatePageFromHash() {
+	const requestedPage = window.location.hash.slice(1);
+	const currentPage = [...document.querySelectorAll(".page-content[data-page]")]
+		.find((page) => page.dataset.page === requestedPage)
+		|| document.querySelector('.page-content[data-page="overview"]');
+	const currentLink = [...document.querySelectorAll(".nav-link")]
+		.find((link) => link.hash === `#${currentPage.dataset.page}`)
+		|| document.querySelector('.nav-link[href="#overview"]');
+	document.querySelectorAll(".page-content[data-page]").forEach((page) => {
+		page.hidden = page !== currentPage;
+	});
+	document.querySelector("#dashboard-toolbar").hidden = currentPage.dataset.page === "chart-of-accounts";
+	document.querySelector(".crumbs strong").textContent = currentLink.title;
+	document.title = `${currentLink.title} | DGC`;
+	document.querySelectorAll(".nav-link").forEach((link) => {
+		const isCurrent = link === currentLink;
+		link.classList.toggle("is-active", isCurrent);
+		if (isCurrent) link.setAttribute("aria-current", "page");
+		else link.removeAttribute("aria-current");
+	});
+}
+
+function normalizeCoaText(value) {
+	return value.toLocaleLowerCase().replace(/\s+/g, " ").trim();
+}
+
+function findCoaCategory(categoryId) {
+	return coaCategories.find((category) => category.id === categoryId);
+}
+
+function accountSearchText(account) {
+	return [
+		account.code,
+		account.code.replaceAll(" ", ""),
+		account.name,
+		account.description,
+		account.classification,
+		...(account.keywords || []),
+		...(account.legacyCodes || [])
+	].join(" ");
+}
+
+function renderCoaDetail(account) {
+	const detail = document.querySelector("#coa-detail");
+	detail.replaceChildren();
+	if (!account) {
+		addTextElement(detail, "p", "coa-detail-empty", "Select a verified account to see its code, description and place in the hierarchy.");
+		return;
+	}
+
+	addTextElement(detail, "p", "coa-detail-label", "VERIFIED ACCOUNT");
+	addTextElement(detail, "h3", "", account.name);
+	addTextElement(detail, "p", "coa-detail-code", account.code);
+	addTextElement(detail, "p", "coa-detail-description", account.description);
+	if (account.warning) addTextElement(detail, "p", "coa-account-warning", account.warning);
+	addTextElement(detail, "span", "coa-detail-caption", "Classification");
+	addTextElement(detail, "p", "coa-detail-classification", account.classification);
+
+	const parents = [];
+	let parent = findCoaCategory(account.parentId);
+	while (parent) {
+		parents.unshift(parent);
+		parent = parent.parentId ? findCoaCategory(parent.parentId) : null;
+	}
+	addTextElement(detail, "span", "coa-detail-caption", "Parent category / hierarchy");
+	addTextElement(detail, "p", "coa-detail-hierarchy", [...parents.map((item) => item.name), account.name].join("  ›  "));
+	if (account.legacyCodes?.length) {
+		addTextElement(detail, "span", "coa-detail-caption", "Legacy code(s) shown in the source table");
+		addTextElement(detail, "p", "coa-detail-hierarchy", account.legacyCodes.join(", "));
+	}
+
+	const matchingCategory = coaCategories.find((category) => category.code === account.code);
+	const subcategories = matchingCategory
+		? coaCategories.filter((category) => category.parentId === matchingCategory.id)
+		: [];
+	if (subcategories.length) {
+		addTextElement(detail, "span", "coa-detail-caption", "Related subcategories");
+		const list = document.createElement("ul");
+		list.className = "coa-related-list";
+		subcategories.forEach((category) => {
+			const entry = document.createElement("li");
+			const label = document.createElement("span");
+			label.className = "coa-related-category";
+			addTextElement(label, "span", "coa-related-code", category.code || "Code not verified");
+			addTextElement(label, "span", "", category.name);
+			entry.append(label);
+			list.append(entry);
 		});
-		link.classList.add("is-active");
-		link.setAttribute("aria-current", "page");
+		detail.append(list);
+	}
+
+	const related = coaAccounts.filter((item) => item.parentId === account.parentId && item.code !== account.code);
+	if (related.length) {
+		addTextElement(detail, "span", "coa-detail-caption", "Related accounts in this category");
+		const list = document.createElement("ul");
+		list.className = "coa-related-list";
+		related.slice(0, 7).forEach((item) => {
+			const entry = document.createElement("li");
+			const button = document.createElement("button");
+			button.type = "button";
+			button.dataset.coaAccount = item.code;
+			addTextElement(button, "span", "coa-related-code", item.code);
+			addTextElement(button, "span", "", item.name);
+			entry.append(button);
+			list.append(entry);
+		});
+		detail.append(list);
+	}
+
+	const source = document.createElement("a");
+	source.className = "coa-detail-source";
+	source.href = coaSource.url;
+	source.target = "_blank";
+	source.rel = "noopener noreferrer";
+	source.textContent = `Source: ${coaSource.title}, ${coaSource.date} — ${coaSource.table}, page ${account.sourcePage}`;
+	detail.append(source);
+}
+
+function createCoaAccountButton(account, className = "coa-result") {
+	const button = document.createElement("button");
+	button.type = "button";
+	button.className = className;
+	button.dataset.coaAccount = account.code;
+	const code = addTextElement(button, "span", "coa-account-code", account.code);
+	code.setAttribute("aria-label", `Code ${account.code}`);
+	addTextElement(button, "strong", "coa-account-name", account.name);
+	addTextElement(button, "span", "coa-account-description", account.description);
+	if (account.warning) addTextElement(button, "span", "coa-account-warning", account.warning);
+	addTextElement(button, "span", "coa-account-classification", account.classification);
+	return button;
+}
+
+function renderCoaSearch(query) {
+	const results = document.querySelector("#coa-results");
+	const count = document.querySelector("#coa-result-count");
+	results.replaceChildren();
+	renderCoaDetail(null);
+
+	if (!query) {
+		count.textContent = "Enter a name, description, code or keyword.";
+		addTextElement(results, "p", "coa-empty-state", "Search to see matching verified accounts, or browse classifications below.");
+		return;
+	}
+
+	const normalizedQuery = normalizeCoaText(query);
+	const matches = coaAccounts.filter((account) => normalizeCoaText(accountSearchText(account)).includes(normalizedQuery)
+		|| accountSearchText(account).replaceAll(" ", "").toLocaleLowerCase().includes(normalizedQuery.replaceAll(" ", "")));
+	count.textContent = matches.length
+		? `${matches.length} verified ${matches.length === 1 ? "account" : "accounts"} found.`
+		: "No verified account code matches this search.";
+
+	matches.slice(0, 30).forEach((account) => results.append(createCoaAccountButton(account)));
+	const possibleMatch = coaPossibleMatches.find((item) => item.terms.some((term) => {
+		const normalizedTerm = normalizeCoaText(term);
+		return normalizedTerm.includes(normalizedQuery) || normalizedQuery.includes(normalizedTerm);
+	}));
+	if (possibleMatch) {
+		const section = document.createElement("section");
+		section.className = "coa-possible-matches";
+		addTextElement(section, "h4", "", "Possible classifications — verification required");
+		addTextElement(section, "p", "", "These are context-dependent possibilities, not verified account-code matches. Confirm the current code and your organization's accounting policy before posting.");
+		possibleMatch.matches.forEach((match) => {
+			const item = document.createElement("article");
+			item.className = "coa-possible-match";
+			addTextElement(item, "strong", "", match.title);
+			addTextElement(item, "p", "", match.description);
+			section.append(item);
+		});
+		results.append(section);
+	}
+	if (!matches.length && !possibleMatch) {
+		addTextElement(results, "p", "coa-empty-state", "This term is not covered by the verified entries. Check the official manual or ask your Accounts Team to confirm the applicable code.");
+	}
+}
+
+function renderCoaCategory(category, depth = 0) {
+	const details = document.createElement("details");
+	details.className = "coa-category";
+	if (depth > 0) details.classList.add("coa-category-nested");
+	const summary = document.createElement("summary");
+	addTextElement(summary, "span", "coa-category-name", category.name);
+	if (category.code) addTextElement(summary, "span", "coa-category-code", category.code);
+	details.append(summary);
+	const body = document.createElement("div");
+	body.className = "coa-category-body";
+	addTextElement(body, "p", "coa-category-description", category.description);
+	if (category.coverage) addTextElement(body, "p", "coa-category-coverage", category.coverage);
+
+	const childCategories = coaCategories.filter((item) => item.parentId === category.id);
+	childCategories.forEach((item) => body.append(renderCoaCategory(item, depth + 1)));
+	const accounts = coaAccounts.filter((account) => account.parentId === category.id);
+	accounts.forEach((account) => body.append(createCoaAccountButton(account, "coa-category-account")));
+	if (!childCategories.length && !accounts.length && !category.coverage) {
+		addTextElement(body, "p", "coa-category-coverage", "No account codes have been verified for this category in the current dataset.");
+	}
+	details.append(body);
+	return details;
+}
+
+function renderCoaCategories() {
+	const categories = document.querySelector("#coa-categories");
+	categories.replaceChildren();
+	coaCategories.filter((category) => !category.parentId).forEach((category) => {
+		categories.append(renderCoaCategory(category));
+	});
+}
+
+document.querySelector("#coa-data-count").textContent = `${coaAccounts.length} verified entries · ${coaSource.date}`;
+document.querySelector("#coa-search").addEventListener("input", (event) => renderCoaSearch(event.currentTarget.value.trim()));
+document.querySelectorAll("[data-coa-query]").forEach((button) => {
+	button.addEventListener("click", () => {
+		const search = document.querySelector("#coa-search");
+		search.value = button.dataset.coaQuery;
+		renderCoaSearch(search.value);
+		search.focus();
 	});
 });
+document.querySelector("#coa-results").addEventListener("click", (event) => {
+	const button = event.target.closest("[data-coa-account]");
+	if (!button) return;
+	const account = coaAccounts.find((item) => item.code === button.dataset.coaAccount);
+	if (account) renderCoaDetail(account);
+});
+document.querySelector("#coa-categories").addEventListener("click", (event) => {
+	const button = event.target.closest("[data-coa-account]");
+	if (!button) return;
+	const account = coaAccounts.find((item) => item.code === button.dataset.coaAccount);
+	if (account) renderCoaDetail(account);
+});
+renderCoaCategories();
+window.addEventListener("hashchange", updatePageFromHash);
+updatePageFromHash();
 
 
 function localDateInput(date) {
